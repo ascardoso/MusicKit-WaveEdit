@@ -1,0 +1,27 @@
+# MusicKit WaveEdit
+
+Draw a waveform and hear it as you draw. Change its harmonics and watch the shape follow. When you like it, take it into a MusicKit score.
+
+To use it, download the folder and double-click `index.html`. There is nothing to install, and it works offline.
+
+- **Waveform**: one cycle of the sound. Draw on it. When you let go, the line settles on what can be heard: its first 64 harmonics.
+- **Harmonics**: how loud each one is. Drag across the bars, or use the arrow keys. **Decibels** shows quiet ones clearly.
+- **Phases**: where in its cycle each harmonic starts. This changes the shape much more than the sound.
+- **Second waveform**: **Keep** puts a copy aside. You can then mix the two, multiply them, or filter one by the other.
+- **For the MusicKit**: the waveform as a line for a scorefile. You can also paste a `waveTable` line from any scorefile and click **Use this text**.
+
+The space bar plays and stops.
+
+## In a score
+
+**Copy** the line into a scorefile, before `BEGIN`, and give its name to a note as its `waveform`. Instruments that use one include `Wave1i` and `Fm1i`.
+
+**Save test score** writes a short score that plays your waveform. Open it in [MusicKit Score Viewer](https://github.com/ascardoso/MusicKit-Score-Viewer) to hear the MusicKit itself play it.
+
+The page makes its own sound in the browser, so it is close to the MusicKit's but not identical.
+
+## Credits and licence
+
+The idea comes from WaveEdit, which J. Laroche wrote at UCSD for the NeXT computer and David A. Jaffe updated in 1993. It is in the [MusicKit](https://github.com/leighsmith/MusicKit). This is a new program: it uses none of the original's code.
+
+[MIT licence](LICENSE).
