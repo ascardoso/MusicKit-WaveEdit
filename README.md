@@ -2,7 +2,7 @@
 
 Draw a waveform and hear it as you draw. Change its harmonics and watch the shape follow. When you like it, take it into a MusicKit score.
 
-To use it, download the folder and double-click `index.html`. There is nothing to install, and it works offline.
+**[Open it in your browser](https://ascardoso.github.io/MusicKit-WaveEdit/)**. There is nothing to install. To use it offline, download the folder and double-click `index.html`. The other MusicKit programs are listed in [the MusicKit](https://github.com/ascardoso/MusicKit#try-it-in-your-browser).
 
 - **Waveform**: one cycle of the sound. Draw on it. When you let go, the line settles on what can be heard: its first 64 harmonics.
 - **Harmonics**: how loud each one is. Drag across the bars, or use the arrow keys. **Decibels** shows quiet ones clearly.
