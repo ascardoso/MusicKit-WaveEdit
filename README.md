@@ -23,6 +23,8 @@ To hear what harmonics do, start from **Sine**, press **Play** and drag bars 2 t
 
 The page makes its own sound in the browser, so it is close to the MusicKit's but not identical.
 
+To shape a sound with filters instead, try [MusicKit ResoLab](https://github.com/ascardoso/MusicKit-ResoLab).
+
 ## Credits and licence
 
 The idea comes from WaveEdit, which J. Laroche wrote at UCSD for the NeXT computer and David A. Jaffe updated in 1993. It is in the [MusicKit](https://github.com/leighsmith/MusicKit). This is a new program: it uses none of the original's code.
