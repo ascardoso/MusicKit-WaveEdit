@@ -51,7 +51,7 @@ textarea{width:100%;height:112px;resize:vertical;background:var(--bg);border:1px
   </header>
   <main>
     <section><div class="head"><h2>Waveform</h2><small>One cycle. Draw on it.</small><span class="sp"></span><small id="at"></small></div><canvas id="wave" role="img" aria-label="One cycle of the waveform. Draw with the pointer to change it."></canvas></section>
-    <section><div class="head"><h2>Harmonics</h2><small>Drag across the bars.</small><span class="sp"></span><small id="hat"></small><button class="btn" id="db" aria-pressed="true" title="Show quiet harmonics clearly">Decibels</button></div><canvas id="harm" tabindex="0" role="slider" aria-label="Level of a harmonic. Left and right choose the harmonic, up and down change its level." aria-valuemin="0" aria-valuemax="100"></canvas></section>
+    <section><div class="head"><h2>Harmonics</h2><small>Drag across the bars.</small><span class="sp"></span><small id="hat"></small><button class="btn" id="db" aria-pressed="false" title="Show quiet harmonics clearly">Decibels</button></div><canvas id="harm" tabindex="0" role="slider" aria-label="Level of a harmonic. Left and right choose the harmonic, up and down change its level." aria-valuemin="0" aria-valuemax="100"></canvas></section>
     <section><div class="head"><h2>Phases</h2><small>Where in its cycle each harmonic starts. This changes the shape much more than the sound.</small><span class="sp"></span><button class="btn" id="flat">Set to 0</button></div><canvas id="phase" role="img" aria-label="Phase of each harmonic, from minus 180 to 180 degrees."></canvas></section>
   </main>
   <aside>
@@ -60,7 +60,7 @@ textarea{width:100%;height:112px;resize:vertical;background:var(--bg);border:1px
       <label>Volume <input id="vol" type="range" min="-40" max="0" step="1" value="-14"><output id="volv"></output></label>
       <button class="btn" id="vib" aria-pressed="false">Vibrato</button></div>
     <div><h2>Second waveform</h2><canvas id="kept" role="img" aria-label="The waveform you kept"></canvas>
-      <div class="row"><button class="btn" id="keep" title="Keep a copy of the waveform here">Keep</button><button class="btn" id="swap" title="Exchange the two waveforms">Swap</button><button class="btn" id="mix" title="Add the two together, half of each">Mix</button><button class="btn" id="times" title="Multiply the two, point by point. This adds new harmonics.">Multiply</button><button class="btn" id="filter" title="Keep only the harmonics that both have (convolution)">Filter</button></div></div>
+      <div class="row"><button class="btn" id="compare" title="Hold to hear this waveform, let go to hear yours (hold C)">Hold to compare</button><button class="btn" id="keep" title="Keep a copy of the waveform here">Keep</button><button class="btn" id="swap" title="Exchange the two waveforms">Swap</button><button class="btn" id="mix" title="Add the two together, half of each">Mix</button><button class="btn" id="times" title="Multiply the two, point by point. This adds new harmonics.">Multiply</button><button class="btn" id="filter" title="Keep only the harmonics that both have (convolution)">Filter</button></div></div>
     <div><h2>For the MusicKit</h2>
       <label class="name">Name <input id="name" value="myWave" spellcheck="false" autocomplete="off"></label>
       <textarea id="text" spellcheck="false" aria-label="The waveform as a scorefile line"></textarea>
@@ -77,7 +77,7 @@ const NOTES=["C","C♯","D","E♭","E","F","F♯","G","A♭","A","B♭","B"];
 
 // ---------- the waveform: a level and a phase (radians) for each harmonic, 1 to H, as sines like the MusicKit's ----------
 const blank=()=>({a:new Float64Array(H+1),p:new Float64Array(H+1)}), clone=w=>({a:w.a.slice(),p:w.p.slice()});
-let W=shape("saw"), kept=null, past=[], next=[], drawn=null, db=true, hsel=1;
+let W=shape("sine"), kept=null, past=[], next=[], drawn=null, db=false, hsel=1;
 function shape(kind){ const w=blank(); for(let k=1;k<=H;k++){ const odd=k%2;
   w.a[k]=kind==="sine"?+(k===1):kind==="saw"?1/k:kind==="square"?odd/k:odd/k/k; if(kind==="triangle"&&k%4===3) w.p[k]=Math.PI; } return w; }
 function samples(w){ const y=new Float64Array(N); for(let k=1;k<=H;k++){ if(!w.a[k]) continue; const c=w.a[k]*Math.cos(w.p[k]), s=w.a[k]*Math.sin(w.p[k]), S=SIN[k], C=COS[k]; for(let i=0;i<N;i++) y[i]+=c*S[i]+s*C[i]; } return y; }
@@ -92,7 +92,7 @@ function loudest(w){ const m=Math.max(...w.a); if(m>0) for(let k=1;k<=H;k++) w.a
 function remember(){ past.push(clone(W)); if(past.length>200) past.shift(); next=[]; }
 function become(w){ remember(); W=w; show(); }
 function step(from,to){ if(!from.length) return; to.push(clone(W)); W=from.pop(); show(); }
-function show(){ drawn=null; drawAll(); writeText(); sound(); $("#undo").disabled=!past.length; $("#redo").disabled=!next.length; for(const i of ["swap","mix","times","filter"]) $("#"+i).disabled=!kept; }
+function show(){ drawn=null; drawAll(); writeText(); sound(); $("#undo").disabled=!past.length; $("#redo").disabled=!next.length; for(const i of ["compare","swap","mix","times","filter"]) $("#"+i).disabled=!kept; }
 
 // ---------- drawing ----------
 function setup(c){ const d=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight; if(c.width!==Math.round(w*d)||c.height!==Math.round(h*d)){ c.width=Math.round(w*d); c.height=Math.round(h*d); } const g=c.getContext("2d"); g.setTransform(d,0,0,d,0,0); g.clearRect(0,0,w,h); return [g,w,h]; }
@@ -130,18 +130,21 @@ $("#harm").onkeydown=e=>{ const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,
 document.querySelectorAll("[data-shape]").forEach(b=>b.onclick=()=>become(shape(b.dataset.shape)));
 const tilt=x=>{ const w=clone(W); for(let k=1;k<=H;k++) w.a[k]*=k**x; become(loudest(w)); }; $("#smooth").onclick=()=>tilt(-.5); $("#bright").onclick=()=>tilt(.5);
 $("#undo").onclick=()=>step(past,next); $("#redo").onclick=()=>step(next,past);
-$("#db").onclick=()=>{ db=!db; $("#db").setAttribute("aria-pressed",db); $("#db").classList.toggle("on",db); drawHarm(); }; $("#db").classList.add("on");
+$("#db").onclick=()=>{ db=!db; $("#db").setAttribute("aria-pressed",db); $("#db").classList.toggle("on",db); drawHarm(); };
 $("#flat").onclick=()=>{ const w=clone(W); w.p.fill(0); become(w); };
 $("#keep").onclick=()=>{ kept=clone(W); show(); }; $("#swap").onclick=()=>{ const w=kept; kept=clone(W); become(w); };
 $("#mix").onclick=()=>{ const a=scaled(W), b=scaled(kept); become(analyse(a.map((v,i)=>v+b[i]))); }; $("#times").onclick=()=>{ const a=scaled(W), b=scaled(kept); become(analyse(a.map((v,i)=>v*b[i]))); };
 $("#filter").onclick=()=>{ const w=clone(W); for(let k=1;k<=H;k++){ w.a[k]*=kept.a[k]; w.p[k]=w.a[k]?wrap(w.p[k]+kept.p[k]):0; } if(Math.max(...w.a)<=0) return say("These two have no harmonics in common, so nothing would be left.",true); become(loudest(w)); };
 
 // ---------- sound ----------
-let ctx=null, osc=null, amp=null, lfo=null, depth=null, on=false; const freq=()=>440*2**((+$("#pitch").value-69)/12), gain=()=>10**($("#vol").value/20);
-function sound(){ if(!osc) return; const re=new Float32Array(H+1), im=new Float32Array(H+1); let any=false; for(let k=1;k<=H;k++){ re[k]=W.a[k]*Math.sin(W.p[k]); im[k]=W.a[k]*Math.cos(W.p[k]); any||=W.a[k]>0; }
+let comparing=false, started=false, ctx=null, osc=null, amp=null, lfo=null, depth=null, on=false; const freq=()=>440*2**((+$("#pitch").value-69)/12), gain=()=>10**($("#vol").value/20);
+function sound(){ if(!osc) return; const w=comparing?kept:W, re=new Float32Array(H+1), im=new Float32Array(H+1); let any=false; for(let k=1;k<=H;k++){ re[k]=w.a[k]*Math.sin(w.p[k]); im[k]=w.a[k]*Math.cos(w.p[k]); any||=w.a[k]>0; }
   if(any) osc.setPeriodicWave(ctx.createPeriodicWave(re,im)); amp.gain.setTargetAtTime(on&&any?gain():0,ctx.currentTime,.015); osc.frequency.setTargetAtTime(freq(),ctx.currentTime,.01); depth.gain.setTargetAtTime($("#vib").classList.contains("on")?17:0,ctx.currentTime,.05); }
 function toggle(){ if(!ctx){ ctx=new AudioContext(); osc=ctx.createOscillator(); amp=ctx.createGain(); amp.gain.value=0; lfo=ctx.createOscillator(); lfo.frequency.value=4.5; depth=ctx.createGain(); depth.gain.value=0; lfo.connect(depth).connect(osc.detune); osc.connect(amp).connect(ctx.destination); osc.start(); lfo.start(); }
   on=!on; if(on) ctx.resume(); $("#play").textContent=on?"■ Stop":"▶ Play"; sound(); }
+// While Compare is held, the second waveform sounds in place of yours. If nothing was playing, it plays only for that time.
+function compare(yes){ if(yes===comparing||yes&&!kept) return; comparing=yes; $("#compare").classList.toggle("on",yes); if(yes&&!on){ started=true; toggle(); } else if(!yes&&started){ started=false; if(on) toggle(); } else sound(); }
+$("#compare").onpointerdown=e=>{ if(e.button) return; e.target.setPointerCapture(e.pointerId); compare(true); }; for(const t of ["pointerup","pointercancel","lostpointercapture"]) $("#compare").addEventListener(t,()=>compare(false)); addEventListener("blur",()=>compare(false));
 $("#play").onclick=toggle; $("#vib").onclick=()=>{ const v=$("#vib").classList.toggle("on"); $("#vib").setAttribute("aria-pressed",v); sound(); };
 const labels=()=>{ const m=+$("#pitch").value; $("#pitchv").textContent=NOTES[m%12]+(Math.floor(m/12)-1)+" "+Math.round(freq())+"Hz"; $("#volv").textContent=$("#vol").value+" dB"; }; for(const i of ["pitch","vol"]) $("#"+i).oninput=()=>{ labels(); sound(); };
 
@@ -164,8 +167,8 @@ $("#copy").onclick=async()=>{ try{ await navigator.clipboard.writeText($("#text"
 const score=()=>{ const n=goodName()?$("#name").value:"myWave", notes=["c3","g3","c4","e4","g4","c5"]; return `/* A test of the waveform "${n}", made with MusicKit WaveEdit. */\ninfo tempo:120;\npart melody;\nmelody synthPatch:"Wave1i" synthPatchCount:4;\nenvelope loudness = [(0,0)(.03,1)(.4,.6)|(.8,0)];\n${line()}\nBEGIN;\n${notes.map((p,i)=>`melody (1.5) freq:${p} amp:.15 ampEnv:loudness waveform:${n};\nt ${i+1};\n`).join("")}${["c4","e4","g4"].map(p=>`melody (4) freq:${p} amp:.1 ampEnv:loudness waveform:${n};\n`).join("")}END;\n`; };
 $("#save").onclick=()=>{ if(!partials().length) return say("This waveform is silent, so there is nothing to play.",true); const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([score()],{type:"text/plain"})); a.download=(goodName()?$("#name").value:"myWave")+".score"; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),5000); say("Saved to your downloads. Open it in Score Viewer to hear the MusicKit play it."); };
 
-document.addEventListener("keydown",e=>{ if(e.target.matches("textarea,#name")) return; if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="z"){ e.preventDefault(); e.shiftKey?step(next,past):step(past,next); } else if(e.code==="Space"&&!e.metaKey&&!e.ctrlKey){ e.preventDefault(); if(!e.repeat) toggle(); } });
-document.addEventListener("keyup",e=>{ if(e.code==="Space"&&e.target.matches("button")) e.preventDefault(); });
+document.addEventListener("keydown",e=>{ if(e.target.matches("textarea,#name")) return; if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="z"){ e.preventDefault(); e.shiftKey?step(next,past):step(past,next); } else if(e.code==="Space"&&!e.metaKey&&!e.ctrlKey){ e.preventDefault(); if(!e.repeat) toggle(); } else if(e.code==="KeyC"&&!e.metaKey&&!e.ctrlKey&&!e.repeat) compare(true); });
+document.addEventListener("keyup",e=>{ if(e.code==="KeyC") compare(false); if(e.code==="Space"&&e.target.matches("button")) e.preventDefault(); });
 new ResizeObserver(drawAll).observe($("main")); labels(); show();
 </script>
 </body>

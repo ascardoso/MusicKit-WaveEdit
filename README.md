@@ -7,10 +7,12 @@ To use it, download the folder and double-click `index.html`. There is nothing t
 - **Waveform**: one cycle of the sound. Draw on it. When you let go, the line settles on what can be heard: its first 64 harmonics.
 - **Harmonics**: how loud each one is. Drag across the bars, or use the arrow keys. **Decibels** shows quiet ones clearly.
 - **Phases**: where in its cycle each harmonic starts. This changes the shape much more than the sound.
-- **Second waveform**: **Keep** puts a copy aside. You can then mix the two, multiply them, or filter one by the other.
+- **Second waveform**: **Keep** puts a copy aside. Hold **Hold to compare** (or the C key) to hear it in place of yours. You can also mix the two, multiply them, or filter one by the other.
 - **For the MusicKit**: the waveform as a line for a scorefile. You can also paste a `waveTable` line from any scorefile and click **Use this text**.
 
 The space bar plays and stops.
+
+To hear what harmonics do, start from **Sine**, press **Play** and drag bars 2 to 8 up. A small change is easy to miss in a wave that already has many harmonics, such as a sawtooth.
 
 ## In a score
 
