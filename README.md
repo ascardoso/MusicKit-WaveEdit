@@ -9,6 +9,7 @@ To use it, download the folder and double-click `index.html`. There is nothing t
 - **Phases**: where in its cycle each harmonic starts. This changes the shape much more than the sound.
 - **Second waveform**: **Keep** puts a copy aside. Hold **Hold to compare** (or the C key) to hear it in place of yours. You can also mix the two, multiply them, or filter one by the other.
 - **For the MusicKit**: the waveform as a line for a scorefile. You can also paste a `waveTable` line from any scorefile and click **Use this text**.
+- **Open score…**: load the waveform from a `.score` file, including the ones **Save test score** makes. If the score has several, choose one from the list. The score itself is not changed.
 
 The space bar plays and stops.
 
