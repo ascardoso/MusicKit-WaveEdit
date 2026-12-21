@@ -18,6 +18,7 @@ h1{font-size:14px;margin:0 10px 0 0;white-space:nowrap}h1 span{color:var(--accen
 .btn{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:5px 10px;cursor:pointer;white-space:nowrap}
 .btn:hover{border-color:#4a515e}.btn.on{background:#3a3323;border-color:var(--accent)}.btn:disabled{opacity:.45;cursor:default}
 :focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+#tune{width:104px}
 #play{background:var(--accent);color:#1a1307;border-color:var(--accent);font-weight:600;width:84px}
 main{display:grid;grid-template-rows:minmax(200px,5fr) minmax(170px,4fr) minmax(90px,2fr);padding:12px;gap:12px;min-height:0}
 section{display:flex;flex-direction:column;min-height:0}
@@ -43,6 +44,7 @@ textarea{width:100%;height:112px;resize:vertical;background:var(--bg);border:1px
   <header>
     <h1>MusicKit <span>WaveEdit</span></h1>
     <button class="btn" id="play" title="Play or stop (space bar)">▶ Play</button>
+    <button class="btn" id="tune" aria-pressed="false" title="Play a short tune with this waveform, over and over, while you edit (T)">♪ Play tune</button>
     <span class="gap"></span>
     <button class="btn" data-shape="sine">Sine</button><button class="btn" data-shape="triangle">Triangle</button><button class="btn" data-shape="saw">Sawtooth</button><button class="btn" data-shape="square">Square</button>
     <span class="gap"></span>
@@ -140,13 +142,23 @@ $("#mix").onclick=()=>{ const a=scaled(W), b=scaled(kept); become(analyse(a.map(
 $("#filter").onclick=()=>{ const w=clone(W); for(let k=1;k<=H;k++){ w.a[k]*=kept.a[k]; w.p[k]=w.a[k]?wrap(w.p[k]+kept.p[k]):0; } if(Math.max(...w.a)<=0) return say("These two have no harmonics in common, so nothing would be left.",true); become(loudest(w)); };
 
 // ---------- sound ----------
+let wave=null, bus=null, tuneOn=false, timer=0, nextPass=0; const voices=new Set();
 let comparing=false, started=false, ctx=null, osc=null, amp=null, lfo=null, depth=null, on=false; const freq=()=>440*2**((+$("#pitch").value-69)/12), gain=()=>10**($("#vol").value/20);
 function sound(){ if(!osc) return; const w=comparing?kept:W, re=new Float32Array(H+1), im=new Float32Array(H+1); let any=false; for(let k=1;k<=H;k++){ re[k]=w.a[k]*Math.sin(w.p[k]); im[k]=w.a[k]*Math.cos(w.p[k]); any||=w.a[k]>0; }
-  if(any) osc.setPeriodicWave(ctx.createPeriodicWave(re,im)); amp.gain.setTargetAtTime(on&&any?gain():0,ctx.currentTime,.015); osc.frequency.setTargetAtTime(freq(),ctx.currentTime,.01); depth.gain.setTargetAtTime($("#vib").classList.contains("on")?17:0,ctx.currentTime,.05); }
-function toggle(){ if(!ctx){ ctx=new AudioContext(); osc=ctx.createOscillator(); amp=ctx.createGain(); amp.gain.value=0; lfo=ctx.createOscillator(); lfo.frequency.value=4.5; depth=ctx.createGain(); depth.gain.value=0; lfo.connect(depth).connect(osc.detune); osc.connect(amp).connect(ctx.destination); osc.start(); lfo.start(); }
-  on=!on; if(on) ctx.resume(); $("#play").textContent=on?"■ Stop":"▶ Play"; sound(); }
+  if(any){ wave=ctx.createPeriodicWave(re,im); osc.setPeriodicWave(wave); for(const v of voices) v.setPeriodicWave(wave); } bus.gain.setTargetAtTime(tuneOn&&any?gain()*.5:0,ctx.currentTime,.015); amp.gain.setTargetAtTime(on&&any?gain():0,ctx.currentTime,.015); osc.frequency.setTargetAtTime(freq(),ctx.currentTime,.01); depth.gain.setTargetAtTime($("#vib").classList.contains("on")?17:0,ctx.currentTime,.05); }
+function begin(){ if(!ctx){ ctx=new AudioContext(); bus=ctx.createGain(); bus.gain.value=0; bus.connect(ctx.destination); osc=ctx.createOscillator(); amp=ctx.createGain(); amp.gain.value=0; lfo=ctx.createOscillator(); lfo.frequency.value=4.5; depth=ctx.createGain(); depth.gain.value=0; lfo.connect(depth).connect(osc.detune); osc.connect(amp).connect(ctx.destination); osc.start(); lfo.start(); } }
+function toggle(){ begin(); if(tuneOn) tune(false); on=!on; if(on) ctx.resume(); $("#play").textContent=on?"■ Stop":"▶ Play"; sound(); }
+// The tune that Save test score writes: when each note starts and how long it lasts, in beats of half a second, its name, its key and its amp.
+const TUNE=[["c3",48],["g3",55],["c4",60],["e4",64],["g4",67],["c5",72]].map(([n,k],i)=>[i,1.5,n,k,.15]).concat([["c4",60],["e4",64],["g4",67]].map(([n,k])=>[6,4,n,k,.1])), BEAT=.5, PASS=12*BEAT;
+// Each note rises in .03 s, settles to .6 by .4 s and, when it ends, fades in .4 s, as the score's envelope says (its times run on from .4 to .8). FIT makes the curves match the MusicKit's.
+function pass(t0){ for(const [b,d,,k,a] of TUNE){ const t=t0+b*BEAT, end=t+d*BEAT, o=ctx.createOscillator(), g=ctx.createGain(), l=a/.15; o.setPeriodicWave(wave); o.frequency.value=440*2**((k-69)/12); depth.connect(o.detune); g.gain.value=0;
+  g.gain.setValueAtTime(0,t); g.gain.setTargetAtTime(l,t,.03/FIT); g.gain.setTargetAtTime(.6*l,t+.03,.37/FIT); g.gain.setTargetAtTime(0,end,.4/FIT); o.connect(g).connect(bus); o.start(t); o.stop(end+.7); voices.add(o); o.onended=()=>{ voices.delete(o); depth.disconnect(o.detune); g.disconnect(); }; } }
+const FIT=5.5;
+function tune(yes){ if(yes===tuneOn) return; begin(); if(yes&&on) toggle(); tuneOn=yes; $("#tune").textContent=yes?"■ Stop tune":"♪ Play tune"; $("#tune").classList.toggle("on",yes); $("#tune").setAttribute("aria-pressed",yes); $("#pitch").disabled=yes; clearInterval(timer); for(const v of voices) v.stop(ctx.currentTime+.1); sound();
+  if(yes){ ctx.resume(); nextPass=ctx.currentTime+.12; const more=()=>{ if(nextPass<ctx.currentTime) nextPass=ctx.currentTime+.1; if(wave&&nextPass<ctx.currentTime+2.5){ pass(nextPass); nextPass+=PASS; } }; more(); timer=setInterval(more,500); } }
+$("#tune").onclick=()=>tune(!tuneOn);
 // While Compare is held, the second waveform sounds in place of yours. If nothing was playing, it plays only for that time.
-function compare(yes){ if(yes===comparing||yes&&!kept) return; comparing=yes; $("#compare").classList.toggle("on",yes); if(yes&&!on){ started=true; toggle(); } else if(!yes&&started){ started=false; if(on) toggle(); } else sound(); }
+function compare(yes){ if(yes===comparing||yes&&!kept) return; comparing=yes; $("#compare").classList.toggle("on",yes); if(yes&&!on&&!tuneOn){ started=true; toggle(); } else if(!yes&&started){ started=false; if(on) toggle(); } else sound(); }
 $("#compare").onpointerdown=e=>{ if(e.button) return; e.target.setPointerCapture(e.pointerId); compare(true); }; for(const t of ["pointerup","pointercancel","lostpointercapture"]) $("#compare").addEventListener(t,()=>compare(false)); addEventListener("blur",()=>compare(false));
 $("#play").onclick=toggle; $("#vib").onclick=()=>{ const v=$("#vib").classList.toggle("on"); $("#vib").setAttribute("aria-pressed",v); sound(); };
 const labels=()=>{ const m=+$("#pitch").value; $("#pitchv").textContent=NOTES[m%12]+(Math.floor(m/12)-1)+" "+Math.round(freq())+"Hz"; $("#volv").textContent=$("#vol").value+" dB"; }; for(const i of ["pitch","vol"]) $("#"+i).oninput=()=>{ labels(); sound(); };
@@ -179,10 +191,10 @@ $("#pick").onchange=e=>pick(+e.target.value);
 $("#load").onclick=()=>{ const bad=readText($("#text").value); if(bad) say(bad,true); };
 $("#name").oninput=()=>{ writeText(); if(!goodName()) say(nameTrouble()+" Until then the line uses myWave.",true); };
 $("#copy").onclick=async()=>{ try{ await navigator.clipboard.writeText($("#text").value); say("Copied. Put the line in a scorefile before BEGIN, then use the name as a note’s waveform."); }catch(_){ $("#text").select(); say("Press ⌘C to copy the selected text."); } };
-const score=()=>{ const n=goodName()?$("#name").value:"myWave", notes=["c3","g3","c4","e4","g4","c5"]; return `/* A test of the waveform "${n}", made with MusicKit WaveEdit. */\ninfo tempo:120;\npart melody;\nmelody synthPatch:"Wave1i" synthPatchCount:4;\nenvelope loudness = [(0,0)(.03,1)(.4,.6)|(.8,0)];\n${line()}\nBEGIN;\n${notes.map((p,i)=>`melody (1.5) freq:${p} amp:.15 ampEnv:loudness waveform:${n};\nt ${i+1};\n`).join("")}${["c4","e4","g4"].map(p=>`melody (4) freq:${p} amp:.1 ampEnv:loudness waveform:${n};\n`).join("")}END;\n`; };
+const score=()=>{ const n=goodName()?$("#name").value:"myWave", note=([,d,p,,a])=>`melody (${d}) freq:${p} amp:${String(a).slice(1)} ampEnv:loudness waveform:${n};\n`; return `/* A test of the waveform "${n}", made with MusicKit WaveEdit. */\ninfo tempo:120;\npart melody;\nmelody synthPatch:"Wave1i" synthPatchCount:4;\nenvelope loudness = [(0,0)(.03,1)(.4,.6)|(.8,0)];\n${line()}\nBEGIN;\n${TUNE.map((x,i)=>note(x)+(i<6?`t ${i+1};\n`:"")).join("")}END;\n`; };
 $("#save").onclick=()=>{ if(!partials().length) return say("This waveform is silent, so there is nothing to play.",true); const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([score()],{type:"text/plain"})); a.download=(goodName()?$("#name").value:"myWave")+".score"; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),5000); say("Saved to your downloads. Open it in Score Viewer to hear the MusicKit play it."); };
 
-document.addEventListener("keydown",e=>{ if(e.target.matches("textarea,#name")) return; if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="z"){ e.preventDefault(); e.shiftKey?step(next,past):step(past,next); } else if(e.code==="Space"&&!e.metaKey&&!e.ctrlKey){ e.preventDefault(); if(!e.repeat) toggle(); } else if(e.code==="KeyC"&&!e.metaKey&&!e.ctrlKey&&!e.repeat) compare(true); });
+document.addEventListener("keydown",e=>{ if(e.target.matches("textarea,#name")) return; if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="z"){ e.preventDefault(); e.shiftKey?step(next,past):step(past,next); } else if(e.code==="Space"&&!e.metaKey&&!e.ctrlKey){ e.preventDefault(); if(!e.repeat) tuneOn?tune(false):toggle(); } else if(e.code==="KeyT"&&!e.metaKey&&!e.ctrlKey&&!e.altKey){ if(!e.repeat) tune(!tuneOn); } else if(e.code==="KeyC"&&!e.metaKey&&!e.ctrlKey&&!e.repeat) compare(true); });
 document.addEventListener("keyup",e=>{ if(e.code==="KeyC") compare(false); if(e.code==="Space"&&e.target.matches("button")) e.preventDefault(); });
 new ResizeObserver(drawAll).observe($("main")); labels(); show();
 </script>

@@ -11,7 +11,7 @@ To use it, download the folder and double-click `index.html`. There is nothing t
 - **For the MusicKit**: the waveform as a line for a scorefile. You can also paste a `waveTable` line from any scorefile and click **Use this text**.
 - **Open score…**: load the waveform from a `.score` file, including the ones **Save test score** makes. If the score has several, choose one from the list. The score itself is not changed.
 
-The space bar plays and stops.
+**Play** holds one steady note, which is best for hearing what each harmonic does. **Play tune** repeats a short tune while you edit, so you can hear the waveform low, high and in a chord, on notes that rise and fade. It is the tune that **Save test score** writes. The space bar plays and stops, and T starts the tune.
 
 To hear what harmonics do, start from **Sine**, press **Play** and drag bars 2 to 8 up. A small change is easy to miss in a wave that already has many harmonics, such as a sawtooth.
 
